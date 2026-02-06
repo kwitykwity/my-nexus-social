@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Social - Saved Posts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography,container-queries"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#3E63DD",
+                        "background-light": "#F8FAFC",
+                        "background-dark": "#0F172A",
+                    },
+                    fontFamily: {
+                        display: ["Inter", "sans-serif"],
+                    },
+                    borderRadius: {
+                        DEFAULT: "0.5rem",
+                    }
+                },
+            },
+        };
+    </script>
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideInFromTop {
+            from { transform: translate(-50%, -100%); }
+            to { transform: translate(-50%, 0); }
+        }
+        @keyframes zoomIn {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .animate-in.fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        .animate-in.slide-in-from-top {
+            animation: slideInFromTop 0.3s ease-out;
+        }
+        .animate-in.zoom-in-95 {
+            animation: zoomIn 0.2s ease-out;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useCallback, useEffect, useMemo } = React;
+
+        // Types
+        const Category = {
+            Foodie: 'Foodie',
+            PublicConsumption: 'PublicConsumption',
+            PhysicalTherapy: 'Physical Therapy',
+            Later: 'Later',
+            Creative: 'Creative',
+            Travel: 'Travel'
+        };
+
+        // Initial posts data
+        const INITIAL_POSTS = [
+            {
+                id: '1',
+                author: 'Sarah Johnson',
+                authorAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBzE0eRLw3ZACEfe1rNHg674k5W1_w8yyvS1sYFWKOSnXddoTxrbhxXWWk6M2fbuAd9-eT5RC1tKlw_048IFJzPuCGLOvGKqdcybVxQcaC7SytwFae7LsroNuctRc5opiVmhLs2XVhtFu_0lQVnBheIS3GO3ZCCz7PhtH2uq2jdDVbRGPxV5S4P4v0vtTvh-_ifySscEVvMGxKnBr13jyGcM0rQoqsmsVLVpnfljEPZf4E39pyYEIBTnuMOPSz14uej3LwaAb1hIGpt',
+                time: '2 hours ago',
+                privacy: 'Public',
+                content: 'Just finished an amazing hike in the mountains! The view from the top was absolutely breathtaking. 🏔️',
+                image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC4bdXeIRM_lr1eWTYnj2FaRZ0P1orHBXTPQVdKU9-tl2O5EZHEhysQU-WBB97xmHz_dkYD2W1k-UuZnknRO5UzJZqAgjuEy7zuPKhBiAb5Hdn8FLvdjMAUTC4iZOM6d7sCh5XlSV16On4Kt0D3zMLGA0wSB8rwDwH_YZhKXuksJnzU-mC8dMMTVf1xxB98dpTTqsQueM2HWmee_k9e-YYnNjelpGFFy2HxS468TGf4McuS4ChKVTkKu9hhgArp5jL4kx796Vad0LQs',
+                likes: 234,
+                comments: 18,
+            },
+            {
+                id: '2',
+                author: 'Mike Chen',
+                authorAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCAOfYNMgzOM2dAHunLQvv6WD5LHiW12nYs7aZtYLdqAtUC68o_zLDEIldk-y66ZWC3eCWbNQIakvkKGa1QvTSU8LXmB5DyI7W3pEk6mgMu-zl3s6iFG9eKppXPpAMmvt6R_5dSKJiYXzNhMxOGmoa3HtX7bdhyitjykHEJSU2wmpG8Gf_exzxxhLxLGo0iihS8-MG7tpIv1DnKzrHhtWnDOnzefWeAoHRezpB3uWMWLM0EDvgvIeOCcKu4qzU_fIZzrpAQQl41mO-h',
+                time: '5 hours ago',
+                privacy: 'Friends',
+                content: 'Made this delicious pasta dish tonight! Recipe in the comments 👨‍🍳',
+                image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB8-awRH_Lu6Jz3RNkKiHHna2mlsWVDIIk4JckSOpfTQckJrD9LBwj9-vQX0Gmph-KhNJEORMYvlQBwBYiUZqWyUoWSnMTkj7rqxizGkOZdKKtYAX2oHCS2LXdeVFozIhPQGNUqgXUqV33nN7WP5kEsedraSMyuGeemT7SAStgPVUFhDPerzFsr5IC1Rl8iLyBdFSn2fJOz_6JvtVd0bQjSBEJgFKx9QbkV2SRz4_EvUwc2XuO_SHpPud3hscxO0ZonI_MjzJfVT8ov',
+                likes: 89,
+                comments: 12,
+            },
+            {
+                id: '3',
+                author: 'Alex Wong',
+                authorAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCLv9OVW97i7Kas5VumwKxXkFgLJuHmCbww-Hm7uH1SClsp0ibimRRT8kk3x9RNhsahkt-yUqLv3xgabmRLk4lw_w_sCDs6d_AzV5Ilry055uJ9T2ry3ndxTAnN8kLIA8ozKLjpTBNxTxyknSoLcibQRC6Ok4vf63ocp2bDhmCoQVXfvmJmOgUKSUmqe8UcjkKQGnEuC5_KN0ecMGsY1ArlS8dsCaJ6X9R2rRSiM2LU_bft-pMSHakeKbIsQ6Cu9wYLksnmRZGSULgB',
+                time: '1 day ago',
+                privacy: 'Public',
+                content: "Thinking about the future of UI design and how accessibility should be at the forefront of every decision we make. It's not just a feature, it's a fundamental human right.",
+                likes: 156,
+                comments: 42,
+            },
+            {
+                id: '4',
+                author: 'Emma Davis',
+                authorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop',
+                time: '3 days ago',
+                privacy: 'Public',
+                content: 'Morning workout complete! 💪 Starting the day with some yoga and cardio. Fitness is a journey, not a destination.',
+                image: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=800&h=600&fit=crop',
+                likes: 203,
+                comments: 34,
+            },
+            {
+                id: '5',
+                author: 'James Martinez',
+                authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop',
+                time: '4 hours ago',
+                privacy: 'Public',
+                content: 'Finally booked my trip to Japan! 🇯🇵 Been dreaming about visiting Tokyo, Kyoto, and Mount Fuji for years. Any recommendations for must-see places?',
+                image: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800&h=600&fit=crop',
+                likes: 342,
+                comments: 67,
+            },
+            {
+                id: '6',
+                author: 'Priya Patel',
+                authorAvatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop',
+                time: '6 hours ago',
+                privacy: 'Friends',
+                content: 'Spent the afternoon working on this watercolor piece. There\'s something therapeutic about watching colors blend on paper. 🎨',
+                image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=800&h=600&fit=crop',
+                likes: 167,
+                comments: 23,
+            },
+            {
+                id: '7',
+                author: 'David Thompson',
+                authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop',
+                time: '8 hours ago',
+                privacy: 'Public',
+                content: 'Homemade sourdough bread attempt #12. Finally got the perfect crust! The key is steam in the first 15 minutes of baking. 🍞',
+                image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&h=600&fit=crop',
+                likes: 298,
+                comments: 41,
+            },
+            {
+                id: '8',
+                author: 'Sofia Rodriguez',
+                authorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+                time: '12 hours ago',
+                privacy: 'Public',
+                content: 'New physical therapy exercises are tough but I can already feel the difference. Recovery is slow but steady wins the race. 💪',
+                likes: 421,
+                comments: 58,
+            },
+            {
+                id: '9',
+                author: 'Marcus Johnson',
+                authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop',
+                time: '1 day ago',
+                privacy: 'Friends',
+                content: 'Just launched my new side project! Building a tool to help designers manage their creative workflows. Would love your feedback!',
+                image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&h=600&fit=crop',
+                likes: 512,
+                comments: 89,
+            },
+            {
+                id: '10',
+                author: 'Isabella Kim',
+                authorAvatar: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=150&h=150&fit=crop',
+                time: '2 days ago',
+                privacy: 'Public',
+                content: 'Sunday brunch done right! Fresh avocado toast with poached eggs and microgreens. Simple, healthy, delicious. 🥑',
+                image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=800&h=600&fit=crop',
+                likes: 276,
+                comments: 31,
+            },
+            {
+                id: '11',
+                author: 'Ryan O\'Brien',
+                authorAvatar: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=150&h=150&fit=crop',
+                time: '2 days ago',
+                privacy: 'Public',
+                content: 'Exploring the streets of Barcelona. The architecture here is absolutely stunning. Gaudí was truly a visionary. 🏛️',
+                image: 'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=800&h=600&fit=crop',
+                likes: 389,
+                comments: 44,
+            },
+            {
+                id: '12',
+                author: 'Nina Kowalski',
+                authorAvatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&h=150&fit=crop',
+                time: '3 days ago',
+                privacy: 'Friends',
+                content: 'PT update: Can finally do a full squat without pain! Small victories matter. Thanks to everyone for the support and encouragement. 🙏',
+                likes: 445,
+                comments: 62,
+            }
+        ];
+
+        // Toast Component
+        const Toast = ({ message, onClose, onViewSaved }) => {
+            useEffect(() => {
+                const timer = setTimeout(() => {
+                    onClose();
+                }, 5000);
+                return () => clearTimeout(timer);
+            }, [onClose]);
+
+            return (
+                <div 
+                    className="fixed top-8 left-1/2 -translate-x-1/2 z-[110] animate-in slide-in-from-top duration-300"
+                    role="alert"
+                    aria-live="polite"
+                    aria-atomic="true"
+                >
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-1 pr-4 border border-gray-200 dark:border-gray-700 flex items-center gap-4">
+                        <div className="bg-green-500 p-3 rounded-xl" aria-hidden="true">
+                            <span className="material-symbols-outlined text-white">check_circle</span>
+                        </div>
+                        <div className="flex-1">
+                            <p className="font-bold text-[18.66px] text-gray-900 dark:text-white">{message}</p>
+                            <p className="text-[16px] text-gray-500 dark:text-gray-400">View your saved posts anytime</p>
+                        </div>
+                        <button 
+                            onClick={onViewSaved}
+                            className="bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-5 py-2.5 rounded-lg font-bold text-[16px] hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                            aria-label="View saved posts"
+                        >
+                            View Saved
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // SaveModal Component
+        const SaveModal = ({ post, onClose, onConfirm }) => {
+            const [selectedCategory, setSelectedCategory] = useState(Category.Foodie);
+            const categories = Object.values(Category);
+            const dialogRef = React.useRef(null);
+            const closeButtonRef = React.useRef(null);
+            const firstCategoryRef = React.useRef(null);
+
+            useEffect(() => {
+                // Focus the close button when modal opens
+                if (closeButtonRef.current) {
+                    closeButtonRef.current.focus();
+                }
+
+                // Trap focus within modal
+                const handleKeyDown = (e) => {
+                    if (e.key === 'Escape') {
+                        onClose();
+                    }
+                    
+                    // Tab trap
+                    if (e.key === 'Tab') {
+                        const focusableElements = dialogRef.current.querySelectorAll(
+                            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+                        );
+                        const firstElement = focusableElements[0];
+                        const lastElement = focusableElements[focusableElements.length - 1];
+
+                        if (e.shiftKey && document.activeElement === firstElement) {
+                            lastElement.focus();
+                            e.preventDefault();
+                        } else if (!e.shiftKey && document.activeElement === lastElement) {
+                            firstElement.focus();
+                            e.preventDefault();
+                        }
+                    }
+                };
+
+                document.addEventListener('keydown', handleKeyDown);
+                return () => document.removeEventListener('keydown', handleKeyDown);
+            }, [onClose]);
+
+            const handleCategoryChange = (category) => {
+                setSelectedCategory(category);
+            };
+
+            const handleKeyDownOnCategory = (e, category) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleCategoryChange(category);
+                }
+            };
+
+            return (
+                <div 
+                    className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[4px] animate-in fade-in duration-300"
+                    role="presentation"
+                    onClick={onClose}
+                >
+                    <div 
+                        ref={dialogRef}
+                        className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="modal-title"
+                        aria-describedby="modal-description"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-6 pt-6 pb-4 flex justify-between items-start">
+                            <div>
+                                <h2 id="modal-title" className="text-2xl font-bold text-slate-900 dark:text-white">Save Post to...</h2>
+                                <p id="modal-description" className="text-slate-500 dark:text-slate-400 mt-1 text-[16px]">Choose a category to organize this post:</p>
+                            </div>
+                            <button 
+                                ref={closeButtonRef}
+                                onClick={onClose}
+                                className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                                aria-label="Close dialog"
+                            >
+                                <span className="material-symbols-outlined text-slate-400" aria-hidden="true">close</span>
+                            </button>
+                        </div>
+
+                        <div className="px-6 py-4">
+                            <button 
+                                onClick={() => onConfirm('Uncategorized')}
+                                className="w-full mb-4 py-4 px-6 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 text-[18.66px] font-semibold text-slate-800 dark:text-slate-200 transition-all text-center focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                            >
+                                Quick Save (Organize Later)
+                            </button>
+                            
+                            <fieldset>
+                                <legend className="sr-only">Select a category for this post</legend>
+                                <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Post categories">
+                                    {categories.map((cat, index) => (
+                                        <button 
+                                            key={cat}
+                                            ref={index === 0 ? firstCategoryRef : null}
+                                            onClick={() => handleCategoryChange(cat)}
+                                            onKeyDown={(e) => handleKeyDownOnCategory(e, cat)}
+                                            role="radio"
+                                            aria-checked={selectedCategory === cat}
+                                            tabIndex={selectedCategory === cat ? 0 : -1}
+                                            className={`py-4 px-4 rounded-xl border-2 font-semibold transition-all text-[16px] text-center focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                                                selectedCategory === cat 
+                                                ? 'border-primary bg-primary text-white shadow-lg shadow-primary/20' 
+                                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-primary/50 text-slate-700 dark:text-slate-300'
+                                            }`}
+                                        >
+                                            <span aria-hidden="true" className={selectedCategory === cat ? 'mr-2' : ''}>
+                                                {selectedCategory === cat && '✓'}
+                                            </span>
+                                            {cat}
+                                        </button>
+                                    ))}
+                                </div>
+                            </fieldset>
+                        </div>
+
+                        <div className="p-6 border-t border-slate-100 dark:border-slate-800">
+                            <button 
+                                onClick={() => onConfirm(selectedCategory)}
+                                className="w-full bg-primary hover:bg-[#2d4dbd] text-white font-bold py-4 rounded-xl transition-all flex items-center justify-center gap-2 text-[18.66px] shadow-lg shadow-primary/30 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                aria-label={`Save post to ${selectedCategory} category`}
+                            >
+                                Save to {selectedCategory}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Header Component
+        const Header = ({ darkMode, onToggleDarkMode, onNavigate, currentView, searchQuery, setSearchQuery }) => {
+            return (
+                <header className="sticky top-0 z-40 w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm" role="banner">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                        <div 
+                            className="flex items-center gap-2 cursor-pointer" 
+                            onClick={() => onNavigate('feed')}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    onNavigate('feed');
+                                }
+                            }}
+                            aria-label="Nexus Social - Go to feed"
+                        >
+                            <div className="bg-primary p-1.5 rounded-lg text-white" aria-hidden="true">
+                                <span className="material-symbols-outlined">auto_awesome</span>
+                            </div>
+                            <span className="text-xl font-bold tracking-tight hidden sm:block">Nexus</span>
+                        </div>
+
+                        <div className="flex-1 max-w-2xl px-4" role="search">
+                            <div className="relative">
+                                <label htmlFor="search-input" className="sr-only">Search posts, people or groups</label>
+                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400" aria-hidden="true">
+                                    <span className="material-symbols-outlined">search</span>
+                                </span>
+                                <input 
+                                    id="search-input"
+                                    className="block w-full pl-10 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-full bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all text-[16px]" 
+                                    placeholder="Search posts, people or groups..." 
+                                    type="search"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    aria-label="Search posts, people or groups"
+                                />
+                            </div>
+                        </div>
+
+                        <nav className="flex items-center gap-3" aria-label="User navigation">
+                            <button 
+                                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" 
+                                onClick={onToggleDarkMode}
+                                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                                aria-pressed={darkMode}
+                            >
+                                <span className="material-symbols-outlined" aria-hidden="true">{darkMode ? 'light_mode' : 'dark_mode'}</span>
+                            </button>
+                            
+                            <button
+                                className="h-10 w-10 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden cursor-pointer border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                onClick={() => onNavigate('feed')}
+                                aria-label="View profile"
+                            >
+                                <img 
+                                    alt="" 
+                                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuCLv9OVW97i7Kas5VumwKxXkFgLJuHmCbww-Hm7uH1SClsp0ibimRRT8kk3x9RNhsahkt-yUqLv3xgabmRLk4lw_w_sCDs6d_AzV5Ilry055uJ9T2ry3ndxTAnN8kLIA8ozKLjpTBNxTxyknSoLcibQRC6Ok4vf63ocp2bDhmCoQVXfvmJmOgUKSUmqe8UcjkKQGnEuC5_KN0ecMGsY1ArlS8dsCaJ6X9R2rRSiM2LU_bft-pMSHakeKbIsQ6Cu9wYLksnmRZGSULgB"
+                                    className="w-full h-full object-cover"
+                                />
+                            </button>
+                        </nav>
+                    </div>
+                </header>
+            );
+        };
+
+        // FeedView Component
+        const FeedView = ({ posts, savedPosts, onSaveRequest, onManageCollections }) => {
+            const [filter, setFilter] = useState('All');
+
+            const categories = useMemo(() => [
+                { name: 'All', count: posts.length },
+                { name: 'Foodie', count: savedPosts.filter(p => p.category === Category.Foodie).length },
+                { name: 'Travel', count: savedPosts.filter(p => p.category === Category.Travel).length },
+                { name: 'Physical Therapy', count: savedPosts.filter(p => p.category === Category.PhysicalTherapy).length },
+                { name: 'Creative', count: savedPosts.filter(p => p.category === Category.Creative).length },
+                { name: 'Later', count: savedPosts.filter(p => p.category === Category.Later).length }
+            ], [posts.length, savedPosts]);
+
+            const filteredPosts = useMemo(() => {
+                if (filter === 'All') return posts;
+                return posts.filter(post => {
+                    const savedPost = savedPosts.find(p => p.id === post.id);
+                    return savedPost && savedPost.category === filter;
+                });
+            }, [posts, savedPosts, filter]);
+
+            return (
+                <div className="max-w-3xl mx-auto px-4 py-8">
+                    <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                        <div>
+                            <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">Saved Posts</h1>
+                            <p className="text-slate-600 dark:text-slate-400 mt-1 text-[17px]">{savedPosts.length} items saved in your collection</p>
+                        </div>
+                        <button 
+                            onClick={onManageCollections}
+                            className="flex items-center gap-2 text-primary font-semibold hover:underline text-[17px]"
+                        >
+                            <span className="material-symbols-outlined">bookmarks</span>
+                            Manage Collections
+                        </button>
+                    </div>
+
+                    <div className="mb-8 overflow-x-auto custom-scrollbar pb-2">
+                        <div className="flex items-center gap-2 whitespace-nowrap" role="tablist" aria-label="Filter posts by category">
+                            {categories.map((cat) => (
+                                <button 
+                                    key={cat.name}
+                                    onClick={() => setFilter(cat.name)}
+                                    role="tab"
+                                    aria-selected={filter === cat.name}
+                                    aria-controls="posts-feed"
+                                    className={`px-5 py-2 font-medium rounded-full flex items-center gap-2 text-[16px] transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                                        filter === cat.name 
+                                        ? 'bg-primary text-white' 
+                                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                                    }`}
+                                >
+                                    {cat.name} <span className={`${filter === cat.name ? 'bg-white/20' : 'bg-slate-100 dark:bg-slate-700'} px-2 py-0.5 rounded-full text-[14px]`} aria-label={`${cat.count} items`}>{cat.count}</span>
+                                </button>
+                            ))}
+                            <button 
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded"
+                                aria-label="More filter options"
+                            >
+                                <span className="material-symbols-outlined" aria-hidden="true">tune</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="space-y-6" id="posts-feed" role="tabpanel" aria-label={`${filter} posts`}>
+                        {filteredPosts.map((post) => {
+                            const isSaved = savedPosts.some(p => p.id === post.id);
+                            return (
+                                <article key={post.id} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-all hover:shadow-md" aria-label={`Post by ${post.author}`}>
+                                    <div className="p-4 flex items-start justify-between">
+                                        <div className="flex gap-3">
+                                            <img alt="" className="h-12 w-12 rounded-full border border-slate-100 dark:border-slate-800 object-cover" src={post.authorAvatar} />
+                                            <div>
+                                                <h3 className="font-bold text-slate-900 dark:text-white leading-tight text-[18px]">{post.author}</h3>
+                                                <p className="text-[16px] text-slate-500 dark:text-slate-400">
+                                                    <time dateTime={post.time}>{post.time}</time> • {post.privacy}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <button 
+                                            className="text-slate-400 hover:text-red-500 p-1 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                            aria-label={`Delete post by ${post.author}`}
+                                        >
+                                            <span className="material-symbols-outlined" aria-hidden="true">delete_outline</span>
+                                        </button>
+                                    </div>
+                                    <div className="px-4 pb-3">
+                                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed text-[18.66px]">{post.content}</p>
+                                    </div>
+                                    {post.image && (
+                                        <div className="aspect-video w-full bg-slate-100 dark:bg-slate-800">
+                                            <img alt={`Image from ${post.author}'s post`} className="w-full h-full object-cover" src={post.image} />
+                                        </div>
+                                    )}
+                                    <div className="p-4 border-t border-slate-50 dark:border-slate-800 flex items-center justify-between">
+                                        <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400" role="group" aria-label="Post engagement">
+                                            <button 
+                                                className="flex items-center gap-1.5 hover:text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded"
+                                                aria-label={`${post.likes} likes`}
+                                            >
+                                                <span className="material-symbols-outlined" aria-hidden="true">thumb_up</span>
+                                                <span className="text-[17px] font-medium">{post.likes}</span>
+                                            </button>
+                                            <button 
+                                                className="flex items-center gap-1.5 hover:text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded"
+                                                aria-label={`${post.comments} comments`}
+                                            >
+                                                <span className="material-symbols-outlined" aria-hidden="true">chat_bubble</span>
+                                                <span className="text-[17px] font-medium">{post.comments}</span>
+                                            </button>
+                                        </div>
+                                        
+                                        {isSaved ? (
+                                            <div 
+                                                className="flex items-center gap-2 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-6 py-2 rounded-lg font-bold border border-green-200 dark:border-green-800 text-[18px]"
+                                                role="status"
+                                                aria-label="Post already saved"
+                                            >
+                                                <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">check_circle</span>
+                                                Saved
+                                            </div>
+                                        ) : (
+                                            <button 
+                                                onClick={() => onSaveRequest(post)}
+                                                className={`flex items-center gap-2 px-6 py-2 rounded-lg font-bold transition-all transform active:scale-95 text-[18px] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                                                    post.id === '1' 
+                                                        ? 'bg-primary text-white shadow-lg shadow-primary/20 hover:bg-blue-700' 
+                                                        : 'border-2 border-primary/20 text-primary hover:bg-primary/10'
+                                                }`}
+                                                aria-label={`Save post by ${post.author}`}
+                                            >
+                                                <span className="material-symbols-outlined" aria-hidden="true">bookmark</span>
+                                                Save Post
+                                            </button>
+                                        )}
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        // ManagementView Component
+        const ManagementView = ({ savedPosts, onRemove, onBack, searchQuery }) => {
+            const [activeCategory, setActiveCategory] = useState('All');
+            const [postToDelete, setPostToDelete] = useState(null);
+
+            const categories = useMemo(() => [
+                { name: 'All', count: savedPosts.length },
+                { name: Category.Foodie, count: savedPosts.filter(p => p.category === Category.Foodie).length },
+                { name: Category.PublicConsumption, count: savedPosts.filter(p => p.category === Category.PublicConsumption).length },
+                { name: Category.PhysicalTherapy, count: savedPosts.filter(p => p.category === Category.PhysicalTherapy).length },
+                { name: Category.Later, count: savedPosts.filter(p => p.category === Category.Later).length },
+                { name: Category.Creative, count: savedPosts.filter(p => p.category === Category.Creative).length },
+                { name: Category.Travel, count: savedPosts.filter(p => p.category === Category.Travel).length },
+            ], [savedPosts]);
+
+            const filteredPosts = useMemo(() => {
+                return savedPosts.filter(post => {
+                    const matchesCategory = activeCategory === 'All' || post.category === activeCategory;
+                    const matchesSearch = post.content.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                        post.author.toLowerCase().includes(searchQuery.toLowerCase());
+                    return matchesCategory && matchesSearch;
+                });
+            }, [savedPosts, activeCategory, searchQuery]);
+
+            const handleConfirmDelete = () => {
+                if (postToDelete) {
+                    onRemove(postToDelete);
+                    setPostToDelete(null);
+                }
+            };
+
+            return (
+                <div className="bg-background-light dark:bg-background-dark min-h-screen relative">
+                    <header className="sticky top-16 z-30 w-full bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 md:px-8 py-4 shadow-sm" role="banner">
+                        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4">
+                                <button 
+                                    onClick={onBack}
+                                    aria-label="Go back to feed" 
+                                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                >
+                                    <span className="material-symbols-outlined align-middle" aria-hidden="true">arrow_back</span>
+                                </button>
+                                <div>
+                                    <h1 className="text-2xl font-bold flex items-center gap-2">
+                                        Saved Posts
+                                        <span className="material-symbols-outlined text-primary" aria-hidden="true">bookmark</span>
+                                    </h1>
+                                    <p className="text-[16px] text-gray-500 dark:text-gray-400" role="status" aria-live="polite">{savedPosts.length} saved items</p>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-6xl mx-auto px-4 md:px-8 py-6">
+                        <div className="flex items-center gap-4 mb-8">
+                            <div className="flex items-center justify-center p-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm" aria-hidden="true">
+                                <span className="material-symbols-outlined text-gray-500">filter_list</span>
+                            </div>
+                            <div className="flex overflow-x-auto gap-3 custom-scrollbar pb-1" role="tablist" aria-label="Filter saved posts by category">
+                                {categories.map((cat) => (
+                                    <button 
+                                        key={cat.name}
+                                        onClick={() => setActiveCategory(cat.name)}
+                                        role="tab"
+                                        aria-selected={activeCategory === cat.name}
+                                        aria-controls="saved-posts-list"
+                                        className={`flex-shrink-0 px-5 py-2.5 rounded-full font-medium flex items-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                                            activeCategory === cat.name
+                                            ? 'bg-primary text-white'
+                                            : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:border-primary dark:hover:border-primary text-[18.66px]'
+                                        }`}
+                                    >
+                                        {cat.name} {cat.count > 0 && <span className={`${activeCategory === cat.name ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-800'} px-2 py-0.5 rounded-full text-sm`} aria-label={`${cat.count} items`}>{cat.count}</span>}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-6" id="saved-posts-list" role="tabpanel" aria-label={`${activeCategory} saved posts`}>
+                            {filteredPosts.length === 0 ? (
+                                <div className="text-center py-24 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 flex flex-col items-center" role="status" aria-live="polite">
+                                    <span className="material-symbols-outlined text-5xl text-slate-300 mb-4" aria-hidden="true">bookmark_remove</span>
+                                    <h2 className="text-xl font-bold">No saved items found</h2>
+                                    <button 
+                                        onClick={onBack} 
+                                        className="mt-4 text-primary font-bold hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded"
+                                    >
+                                        Back to Feed
+                                    </button>
+                                </div>
+                            ) : (
+                                filteredPosts.map((post) => (
+                                    <article 
+                                        key={post.id} 
+                                        className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden hover:shadow-md transition-shadow"
+                                        aria-label={`Saved post by ${post.author} in ${post.category}`}
+                                    >
+                                        <div className="flex flex-col md:flex-row p-5 gap-6">
+                                            <div className="w-full md:w-56 h-48 md:h-36 flex-shrink-0 rounded-lg overflow-hidden">
+                                                <img alt={`Image from ${post.author}'s post`} className="w-full h-full object-cover" src={post.image || 'https://via.placeholder.com/300x200?text=Nexus+Social'} />
+                                            </div>
+                                            <div className="flex-1 flex flex-col justify-between">
+                                                <div className="flex justify-between items-start">
+                                                    <div className="flex items-center gap-4">
+                                                        <img alt="" className="w-12 h-12 rounded-full object-cover border-2 border-primary/20" src={post.authorAvatar} />
+                                                        <div>
+                                                            <h3 className="font-bold text-[18.66px] leading-tight">{post.author}</h3>
+                                                            <time className="text-[16px] text-gray-500 dark:text-gray-400" dateTime={post.time}>{post.time}</time>
+                                                        </div>
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => setPostToDelete(post.id)}
+                                                        className="text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 px-5 py-2.5 rounded-lg font-bold border border-red-200 dark:border-red-900/50 transition-all flex items-center gap-2 text-[18.66px] focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                                                        aria-label={`Remove post by ${post.author}`}
+                                                    >
+                                                        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                                                        Remove
+                                                    </button>
+                                                </div>
+                                                <p className="mt-4 text-gray-700 dark:text-gray-300 line-clamp-2 text-[18.66px]">
+                                                    {post.content}
+                                                </p>
+                                                <div className="mt-4 flex items-center gap-4">
+                                                    <span className="bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md font-semibold text-gray-700 dark:text-gray-300 text-[16px]" role="status">
+                                                        {post.category}
+                                                    </span>
+                                                    <time className="text-gray-400 dark:text-gray-500 text-[16px]" dateTime={post.savedAt}>Saved: {post.savedAt}</time>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </article>
+                                ))
+                            )}
+                        </div>
+                    </main>
+
+                    {postToDelete && (
+                        <div 
+                            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px] animate-in fade-in duration-200"
+                            role="presentation"
+                            onClick={() => setPostToDelete(null)}
+                        >
+                            <div 
+                                className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-150"
+                                role="alertdialog"
+                                aria-modal="true"
+                                aria-labelledby="delete-dialog-title"
+                                aria-describedby="delete-dialog-description"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <div className="p-6">
+                                    <div className="flex items-center gap-4 mb-4">
+                                        <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center text-red-600 dark:text-red-400" aria-hidden="true">
+                                            <span className="material-symbols-outlined text-3xl">warning</span>
+                                        </div>
+                                        <h2 id="delete-dialog-title" className="text-xl font-bold text-slate-900 dark:text-white">Delete Saved Post?</h2>
+                                    </div>
+                                    <p id="delete-dialog-description" className="text-slate-600 dark:text-slate-400 mb-8 text-[17px]">
+                                        Are you sure you want to remove this post from your saved collection? This action cannot be undone.
+                                    </p>
+                                    <div className="flex gap-3">
+                                        <button 
+                                            onClick={() => setPostToDelete(null)}
+                                            className="flex-1 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-[17px] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                            aria-label="Cancel deletion"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            onClick={handleConfirmDelete}
+                                            className="flex-1 px-4 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-lg shadow-red-600/20 transition-all active:scale-[0.98] text-[17px] focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                                            aria-label="Confirm deletion of saved post"
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const [view, setView] = useState('feed');
+            const [darkMode, setDarkMode] = useState(false);
+            const [savedPosts, setSavedPosts] = useState([
+                // Pre-saved posts
+                {
+                    ...INITIAL_POSTS[1], // Mike Chen's pasta
+                    category: Category.Foodie,
+                    savedAt: 'Jan 28, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[6], // David's sourdough
+                    category: Category.Foodie,
+                    savedAt: 'Jan 25, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[9], // Isabella's avocado toast
+                    category: Category.Foodie,
+                    savedAt: 'Jan 20, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[4], // James's Japan trip
+                    category: Category.Travel,
+                    savedAt: 'Jan 30, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[10], // Ryan's Barcelona
+                    category: Category.Travel,
+                    savedAt: 'Jan 22, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[7], // Sofia's PT exercises
+                    category: Category.PhysicalTherapy,
+                    savedAt: 'Feb 1, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[11], // Nina's PT update
+                    category: Category.PhysicalTherapy,
+                    savedAt: 'Jan 27, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[2], // Alex's UI design thoughts
+                    category: Category.Later,
+                    savedAt: 'Feb 3, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[5], // Priya's watercolor
+                    category: Category.Creative,
+                    savedAt: 'Jan 31, 2026'
+                },
+                {
+                    ...INITIAL_POSTS[8], // Marcus's side project
+                    category: Category.Creative,
+                    savedAt: 'Jan 26, 2026'
+                }
+            ]);
+            const [activePostToSave, setActivePostToSave] = useState(null);
+            const [toastMessage, setToastMessage] = useState(null);
+            const [searchQuery, setSearchQuery] = useState('');
+
+            const toggleDarkMode = useCallback(() => {
+                setDarkMode(prev => !prev);
+                document.documentElement.classList.toggle('dark');
+            }, []);
+
+            const handleSavePost = (post) => {
+                setActivePostToSave(post);
+            };
+
+            const confirmSave = (category) => {
+                if (activePostToSave) {
+                    const isAlreadySaved = savedPosts.some(p => p.id === activePostToSave.id);
+                    if (!isAlreadySaved) {
+                        const newSavedPost = {
+                            ...activePostToSave,
+                            category,
+                            savedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                        };
+                        setSavedPosts(prev => [newSavedPost, ...prev]);
+                        setToastMessage(`Post saved to "${category}"`);
+                    } else {
+                        setToastMessage(`Post is already in your collections`);
+                    }
+                    setActivePostToSave(null);
+                }
+            };
+
+            const handleRemovePost = (postId) => {
+                setSavedPosts(prev => prev.filter(p => p.id !== postId));
+            };
+
+            const navigate = (v) => {
+                setView(v);
+                window.scrollTo(0, 0);
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 transition-colors duration-200 antialiased">
+                    <Header 
+                        darkMode={darkMode} 
+                        onToggleDarkMode={toggleDarkMode} 
+                        onNavigate={navigate}
+                        currentView={view}
+                        searchQuery={searchQuery}
+                        setSearchQuery={setSearchQuery}
+                    />
+                    
+                    <main className="flex-1">
+                        {view === 'feed' ? (
+                            <FeedView 
+                                posts={INITIAL_POSTS} 
+                                savedPosts={savedPosts}
+                                onSaveRequest={handleSavePost}
+                                onManageCollections={() => navigate('management')}
+                            />
+                        ) : (
+                            <ManagementView 
+                                savedPosts={savedPosts}
+                                onRemove={handleRemovePost}
+                                onBack={() => navigate('feed')}
+                                searchQuery={searchQuery}
+                            />
+                        )}
+                    </main>
+
+                    {activePostToSave && (
+                        <SaveModal 
+                            post={activePostToSave} 
+                            onClose={() => setActivePostToSave(null)} 
+                            onConfirm={confirmSave} 
+                        />
+                    )}
+
+                    {toastMessage && (
+                        <Toast 
+                            message={toastMessage} 
+                            onClose={() => setToastMessage(null)} 
+                            onViewSaved={() => {
+                                navigate('management');
+                                setToastMessage(null);
+                            }}
+                        />
+                    )}
+
+                    <button 
+                        className="fixed bottom-6 right-6 z-20 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 hover:scale-105 transition-transform group font-bold focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                        aria-label="View keyboard shortcuts"
+                    >
+                        <span className="material-symbols-outlined" aria-hidden="true">keyboard</span>
+                        <span>Shortcuts (?)</span>
+                    </button>
+                </div>
+            );
+        };
+
+        // Render the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
